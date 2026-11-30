@@ -1,0 +1,16 @@
+CAIXA DONA ANA - aplicativo para Android e iPhone (PWA)
+
+1) COLOCAR NO AR (uma vez só, precisa de HTTPS)
+   Opção mais simples: https://app.netlify.com/drop  -> arraste esta pasta (descompactada).
+   Também funciona em Vercel, Cloudflare Pages ou GitHub Pages.
+   Anote o link que o site gerar.
+
+2) INSTALAR NO CELULAR
+   Android (Chrome): abra o link > menu (3 pontinhos) > "Instalar aplicativo" / "Adicionar à tela inicial".
+   iPhone (Safari, precisa ser o Safari): abra o link > botão Compartilhar > "Adicionar à Tela de Início".
+   O ícone aparece como um app, abre em tela cheia e funciona sem internet.
+
+3) DADOS
+   Ficam salvos no próprio aparelho. Use Histórico > "Salvar backup" de vez em quando
+   e "Restaurar backup" para passar os dados para outro celular.
+   Cada celular tem os próprios dados (não sincroniza entre aparelhos).
