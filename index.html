@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#8f6700">
+<meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -18,26 +18,26 @@
 <style>
 /* Layout: app de uma coluna para celular, abas fixas embaixo, resumo antes do detalhe */
 :root{
-  --bg:#faf6ea; --surface:#fffdf7; --ink:#2a2112; --muted:#75694f; --line:#eadfc3;
-  --plum:#8f6700; --on-plum:#ffffff; --plum-soft:#f6e8c0;
+  --bg:#000000; --surface:#14110a; --ink:#f3ecd0; --muted:#b0a47a; --line:#3a3320;
+  --plum:#e3cf6b; --on-plum:#1a1400; --plum-soft:#2a2410;
   --banana:#f2b705; --banana-ink:#5e4300; --banana-soft:#fff3c9;
   --in:#14774a; --in-soft:#dff3e8; --out:#b3261e; --out-soft:#fbe3e1; --warn:#a85a00; --warn-soft:#fdeacb;
   --display:'Bricolage Grotesque','Trebuchet MS',system-ui,sans-serif;
   --body:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
-  color-scheme:light;
+  color-scheme:dark;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#17130b; --surface:#221c10; --ink:#f6efdf; --muted:#b3a78c; --line:#3a3220;
-    --plum:#e6b94a; --on-plum:#261a00; --plum-soft:#3a2e12;
+    --bg:#000000; --surface:#14110a; --ink:#f3ecd0; --muted:#b0a47a; --line:#3a3320;
+    --plum:#e3cf6b; --on-plum:#1a1400; --plum-soft:#2a2410;
     --banana:#f6c63a; --banana-ink:#f6d56e; --banana-soft:#3b3010;
     --in:#4cc38a; --in-soft:#173628; --out:#ff8a82; --out-soft:#3f1f1d; --warn:#f0a24a; --warn-soft:#3d2a10;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#17130b; --surface:#221c10; --ink:#f6efdf; --muted:#b3a78c; --line:#3a3220;
-  --plum:#e6b94a; --on-plum:#261a00; --plum-soft:#3a2e12;
+  --bg:#000000; --surface:#14110a; --ink:#f3ecd0; --muted:#b0a47a; --line:#3a3320;
+  --plum:#e3cf6b; --on-plum:#1a1400; --plum-soft:#2a2410;
   --banana:#f6c63a; --banana-ink:#f6d56e; --banana-soft:#3b3010;
   --in:#4cc38a; --in-soft:#173628; --out:#ff8a82; --out-soft:#3f1f1d; --warn:#f0a24a; --warn-soft:#3d2a10;
   color-scheme:dark;
@@ -51,6 +51,7 @@ button{cursor:pointer}
 .app{max-width:640px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px 104px;display:flex;flex-direction:column;gap:16px}
 header.top{display:flex;flex-direction:column;gap:12px}
 .brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.logo{height:64px;width:auto;display:block}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 h1{font-family:var(--display);font-weight:800;font-size:26px;letter-spacing:-.02em;margin:0;text-wrap:balance}
 .status{font-size:12px;color:var(--muted);text-align:right}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -142,7 +143,7 @@ nav.tabs button[aria-current="page"]{color:var(--plum);background:var(--plum-sof
 <div class="app" id="app">
   <header class="top">
     <div class="brand">
-      <h1>Caixa Dona Ana</h1>
+      <img src="icons/logo.png" alt="Use Dona Anna" class="logo"><h1 class="sr">Caixa Dona Ana</h1>
       <div class="status" id="status" aria-live="polite">Carregando…</div>
     </div>
     <div class="chips" id="empChips" role="group" aria-label="Empresa"></div>
