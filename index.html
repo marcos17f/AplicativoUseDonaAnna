@@ -264,11 +264,17 @@ function inRange(x, r){ return !!x && (!r || (x>=r[0] && x<=r[1])); }
 const cents = v => Math.round((Number(v)||0)*100);
 const reais = c => c/100;
 
-/* Quando o dinheiro de fato entrou no caixa. A prazo só conta depois de recebido. */
-function caixaDate(l){
-  if(l.tipo==='saida') return l.data;
-  if(l.forma==='prazo') return l.recebido ? (l.dataRecebimento||l.data) : null;
-  return l.data;
+/* Parcelas já recebidas de uma venda a prazo (aceita o formato antigo "recebido") */
+function parcelas(l){
+  if(l.pagamentos) return l.pagamentos;
+  return l.recebido ? [{valor:l.valor,data:l.dataRecebimento||l.data}] : [];
+}
+const restanteC = l => Math.max(0, cents(l.valor) - parcelas(l).reduce((a,p)=>a+cents(p.valor),0));
+/* Quando o dinheiro de fato entrou no caixa. A prazo só conta o que já foi pago. */
+function entradasCaixa(l){
+  if(l.tipo==='saida') return [];
+  if(l.forma==='prazo') return parcelas(l).map(p=>({c:cents(p.valor),data:p.data}));
+  return [{c:cents(l.valor),data:l.data}];
 }
 function parseMoney(s){
   let t=String(s==null?'':s).replace(/R\$/gi,'').replace(/\s/g,'');
@@ -290,8 +296,9 @@ function summarize(items, empresa, range, now){
       if(inRange(l.data,range)) saiu+=c;
     } else {
       if(inRange(l.data,range)){ vendido+=c; porTipo[l.vendaTipo==='servico'?'servico':'produto']+=c; }
-      if(inRange(caixaDate(l),range)){ entrou+=c; porForma[l.forma]=(porForma[l.forma]||0)+c; }
-      if(l.forma==='prazo' && !l.recebido){ aReceber+=c; qtdReceber++; if(l.vencimento && l.vencimento<now) vencido+=c; }
+      for(const e of entradasCaixa(l)) if(inRange(e.data,range)){ entrou+=e.c; porForma[l.forma]=(porForma[l.forma]||0)+e.c; }
+      const rest=l.forma==='prazo'?restanteC(l):0;
+      if(rest>0){ aReceber+=rest; qtdReceber++; if(l.vencimento && l.vencimento<now) vencido+=rest; }
     }
   }
   /* comparativo entre empresas ignora o filtro de empresa */
@@ -299,7 +306,7 @@ function summarize(items, empresa, range, now){
     const e=porEmpresa[l.empresa]; if(!e) continue;
     const c=cents(l.valor);
     if(l.tipo==='saida'){ if(inRange(l.data,range)) e.saiu+=c; }
-    else if(inRange(caixaDate(l),range)) e.entrou+=c;
+    else for(const x of entradasCaixa(l)) if(inRange(x.data,range)) e.entrou+=x.c;
   }
   const out={entrou:reais(entrou),saiu:reais(saiu),saldo:reais(entrou-saiu),vendido:reais(vendido),aReceber:reais(aReceber),vencido:reais(vencido),qtdReceber,porForma:{},porEmpresa:{},porTipo:{produto:reais(porTipo.produto),servico:reais(porTipo.servico)}};
   for(const k in porForma) out.porForma[k]=reais(porForma[k]);
@@ -478,7 +485,7 @@ function renderResumo(){
   box.append(wrap);
 }
 
-function pendCount(){ return state.items.filter(l=>l.tipo==='entrada'&&l.forma==='prazo'&&!l.recebido).length; }
+function pendCount(){ return state.items.filter(l=>l.tipo==='entrada'&&l.forma==='prazo'&&restanteC(l)>0).length; }
 
 function renderHist(){
   const box=$('hist'); box.replaceChildren();
@@ -488,10 +495,10 @@ function renderHist(){
   const list=el('div',{class:'list'}); let last=null;
   for(const l of rows){
     if(l.data!==last){ list.append(el('div',{class:'day',text:dayLabel(l.data)})); last=l.data; }
-    const isIn=l.tipo==='entrada', pend=isIn&&l.forma==='prazo'&&!l.recebido;
+    const isIn=l.tipo==='entrada', pend=isIn&&l.forma==='prazo'&&restanteC(l)>0;
     const meta=el('div',{class:'m'});
     meta.append(el('span',{text:EMP[l.empresa]?EMP[l.empresa].nome:''}));
-    if(isIn){ meta.append('·',el('span',{text:FORMAS[l.forma]||''}),'·',el('span',{text:TIPOS_VENDA[l.vendaTipo]||'Produto'})); if(l.cliente) meta.append('·',el('span',{text:l.cliente})); if(pend) meta.append(el('span',{class:'pill warn',text:'vence '+fmtDate(l.vencimento)})); if(l.forma==='prazo'&&l.recebido) meta.append(el('span',{class:'pill good',text:'recebido '+fmtDate(l.dataRecebimento)})); }
+    if(isIn){ meta.append('·',el('span',{text:FORMAS[l.forma]||''}),'·',el('span',{text:TIPOS_VENDA[l.vendaTipo]||'Produto'})); if(l.cliente) meta.append('·',el('span',{text:l.cliente})); if(pend) meta.append(el('span',{class:'pill warn',text:'vence '+fmtDate(l.vencimento)})); if(l.forma==='prazo'&&!pend) meta.append(el('span',{class:'pill good',text:'quitado'})); if(pend&&parcelas(l).length) meta.append(el('span',{class:'pill',text:'falta '+brl(reais(restanteC(l)))})); }
     else meta.append('·',el('span',{text:CATS_SAIDA[l.categoria]||'Outros'}));
     const title=l.descricao||(isIn?(TIPOS_VENDA[l.vendaTipo]||'Venda'):(CATS_SAIDA[l.categoria]||'Saída'));
     const it=el('div',{class:'item'},
@@ -512,8 +519,8 @@ function renderHist(){
 function renderReceber(){
   const box=$('receber'); box.replaceChildren();
   const now=hoje();
-  const rows=empFiltered().filter(l=>l.tipo==='entrada'&&l.forma==='prazo'&&!l.recebido).sort((a,b)=>(a.vencimento||'')<(b.vencimento||'')?-1:1);
-  const total=rows.reduce((a,l)=>a+cents(l.valor),0);
+  const rows=empFiltered().filter(l=>l.tipo==='entrada'&&l.forma==='prazo'&&restanteC(l)>0).sort((a,b)=>(a.vencimento||'')<(b.vencimento||'')?-1:1);
+  const total=rows.reduce((a,l)=>a+restanteC(l),0);
   const wrap=el('div',{class:'stack'});
   wrap.append(el('div',{class:'tile warn'},el('div',{class:'lab',text:rows.length+(rows.length===1?' venda a receber':' vendas a receber')}),el('div',{class:'val',text:brl(reais(total))})));
   const card=el('div',{class:'card'});
@@ -523,11 +530,25 @@ function renderReceber(){
     for(const l of rows){
       const d=diffDays(l.vencimento,now);
       const pill = d<0 ? el('span',{class:'pill bad',text:'atrasada '+(-d)+(d===-1?' dia':' dias')}) : d===0 ? el('span',{class:'pill warn',text:'vence hoje'}) : el('span',{class:'pill',text:'em '+d+(d===1?' dia':' dias')});
+      const rest=restanteC(l), pg=parcelas(l);
       const it=el('div',{class:'item'},
         el('span',{class:'dot '+l.empresa}),
-        el('div',null,el('div',{class:'t',text:(l.cliente||'Sem nome')+(l.descricao?' · '+l.descricao:'')}),el('div',{class:'m'},el('span',{text:'vence '+fmtDateFull(l.vencimento)}),pill)),
-        el('div',{class:'v pend',text:brl(l.valor)}));
-      it.append(el('div',{class:'item-actions'},el('button',{type:'button',class:'btn small in',onclick:()=>{guard(patchItem(l.id,{recebido:true,dataRecebimento:hoje()})).then(()=>toast('Recebido: '+brl(l.valor)+' entrou no caixa.',{label:'Desfazer',fn:()=>guard(patchItem(l.id,{recebido:false,dataRecebimento:null}))}));}},'Recebi')));
+        el('div',null,el('div',{class:'t',text:(l.cliente||'Sem nome')+(l.descricao?' · '+l.descricao:'')}),el('div',{class:'m'},el('span',{text:'vence '+fmtDateFull(l.vencimento)}),pill,pg.length?el('span',{text:'· total '+brl(l.valor)}):null)),
+        el('div',{class:'v pend',text:brl(reais(rest))}));
+      const acts=el('div',{class:'item-actions'});
+      pg.forEach((p,i)=>acts.append(el('span',{class:'help',text:'Pago '+brl(p.valor)+' em '+fmtDate(p.data)}),el('button',{type:'button',class:'linkbtn',onclick:()=>guard(patchItem(l.id,{pagamentos:pg.filter((_,k)=>k!==i),recebido:false}))},'Remover')));
+      const inp=el('input',{type:'text',inputmode:'decimal',autocomplete:'off',placeholder:'Valor pago',size:'9','aria-label':'Valor pago por '+(l.cliente||'cliente')});
+      const pagar=v=>{
+        if(!(v>0)||cents(v)>rest){ toast('Digite um valor entre 0,01 e '+brl(reais(rest))+'.'); return; }
+        guard(patchItem(l.id,{pagamentos:pg.concat({valor:v,data:hoje()}),recebido:false})).then(()=>toast('Recebido: '+brl(v)+' entrou no caixa.'));
+      };
+      acts.append(inp,el('button',{type:'button',class:'btn small in',onclick:()=>pagar(parseMoney(inp.value))},'Receber parcela'),el('button',{type:'button',class:'btn small in',onclick:()=>pagar(reais(rest))},'Recebi tudo'));
+      if(state.form.confirmDel===l.id){
+        acts.append(el('span',{class:'help',text:'Excluir esta venda?'}),
+          el('button',{type:'button',class:'btn small',onclick:()=>{state.form.confirmDel=null;guard(removeItem(l.id));}},'Sim, excluir'),
+          el('button',{type:'button',class:'btn small ghost',onclick:()=>{state.form.confirmDel=null;render();}},'Cancelar'));
+      } else acts.append(el('button',{type:'button',class:'linkbtn',onclick:()=>{const v=parseMoney(prompt('Novo valor total da venda:',String(l.valor).replace('.',',')));if(v>0&&cents(v)>=pg.reduce((a,p)=>a+cents(p.valor),0)) guard(patchItem(l.id,{valor:v})); else if(v>0) toast('O valor não pode ser menor que o já pago.');}},'Editar valor'),el('button',{type:'button',class:'linkbtn',onclick:()=>{state.form.confirmDel=l.id;render();}},'Excluir'));
+      it.append(acts);
       list.append(it);
     }
     card.append(list);
@@ -589,7 +610,7 @@ function initForm(){
         const dias=outro?parseInt($('prazoOutro').value,10):f.prazo;
         if(!(dias>0)){ err.textContent='Informe em quantos dias o cliente vai pagar.'; $('prazoOutro').focus(); return; }
         if(!rec.cliente){ err.textContent='Venda a prazo precisa do nome do cliente, para você saber de quem cobrar.'; $('cliente').focus(); return; }
-        rec.prazoDias=dias; rec.vencimento=addDays(data,dias); rec.recebido=false; rec.dataRecebimento=null;
+        rec.prazoDias=dias; rec.vencimento=addDays(data,dias); rec.pagamentos=[];
       }
     } else { rec.categoria=$('catSaida').value; }
     const btn=$('salvar'); btn.disabled=true;
